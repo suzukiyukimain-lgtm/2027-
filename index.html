@@ -172,7 +172,8 @@ function draw(){
 const dl=window.claude?window.claude.use("downloads"):Promise.resolve(null);
 function show(v){
   const img=new Image();img.src=v.toDataURL("image/png");img.alt="完成したビンゴカード";
-  $("preview").replaceChildren("画像を長押し（PCは右クリック）して保存してください。",img);
+  $("preview").replaceChildren("保存されない場合は、画像を長押し（PCは右クリック）して保存してください。",img);
+  img.onload=()=>$("preview").scrollIntoView({behavior:"smooth"});
 }
 $("save").onclick=()=>{
   const miss=[],f=cells.filter(c=>c.goal.trim()).length,u=R.filter(count).length;
@@ -183,7 +184,17 @@ $("save").onclick=()=>{
   const v=draw(),name="2027目標ビンゴ_"+$("person").value.trim().replace(/[\\/:*?"<>|]/g,"_")+".png";
   v.toBlob(async blob=>{
     const d=await Promise.race([dl,new Promise(r=>setTimeout(r,3000,null))]);
-    if(!d){show(v);return}
+    if(!d){
+      show(v);
+      const file=new File([blob],name,{type:"image/png"});
+      if(matchMedia("(pointer:coarse)").matches&&navigator.canShare&&navigator.canShare({files:[file]})){
+        try{await navigator.share({files:[file]})}catch(e){if(e.name!=="AbortError")err("保存画面を開けません。下の画像を長押しして保存してください")}
+      }else{
+        const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();
+        setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+      }
+      return;
+    }
     try{await d.save({filename:name,data:blob})}catch(e){show(v);err("保存できませんでした。下の画像を長押しして保存してください")}
   });
 };
